@@ -1,30 +1,66 @@
-name: ASP.NET Core CI
+# Лабораторная работа 4.1 — CI-конвейер на self-hosted агенте
+name: CI PartsUnlimited
 
 on:
   push:
-    branches: [ "main", "master" ]
-  pull_request:
-    branches: [ "main", "master" ]
+    branches: [ main ]        # автоматический запуск при каждом push в main
+  workflow_dispatch:          # ручной запуск кнопкой "Run workflow"
+
+env:
+  CONFIGURATION: Release
+  TEST_PROJECT: tests/PartsUnlimited.Tests/PartsUnlimited.Tests.csproj
+  WEB_PROJECT: src/PartsUnlimited.Web/PartsUnlimited.Web.csproj
 
 jobs:
   build:
-    # Ra lệnh cho GitHub dùng cái Runner (Agent) mày vừa cài ở Lab 4.0
-    runs-on: self-hosted 
+    runs-on: self-hosted      # задание выполняется на нашем собственном агенте (Lab 4.0)
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      # 1. Получение исходного кода из репозитория
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 8.0.x
+      # 2. Установка .NET 8 в папку агента (без прав администратора)
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}\dotnet
+        with:
+          dotnet-version: 8.0.x
 
-    - name: Restore dependencies (Tương đương NuGet restore)
-      run: dotnet restore
+      # 3. Проверка версии .NET
+      - name: Show .NET info
+        run: dotnet --info
 
-    - name: Build (Tương đương Visual Studio build)
-      run: dotnet build --no-restore --configuration Release
+      # 4. Восстановление NuGet-пакетов
+      - name: Restore
+        run: dotnet restore ${{ env.TEST_PROJECT }}
 
-    - name: Test (Tương đương Test Assemblies)
-      run: dotnet test --no-build --verbosity normal
+      # 5. Сборка решения
+      - name: Build
+        run: dotnet build ${{ env.TEST_PROJECT }} --no-restore --configuration ${{ env.CONFIGURATION }}
+
+      # 6. Запуск модульных тестов
+      - name: Test
+        run: dotnet test ${{ env.TEST_PROJECT }} --no-build --configuration ${{ env.CONFIGURATION }} --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+
+      # 7. Публикация приложения
+      - name: Publish
+        run: dotnet publish ${{ env.WEB_PROJECT }} -c ${{ env.CONFIGURATION }} -o publish
+
+      # 8. Сохранение артефакта сборки (аналог "drop" в Azure DevOps)
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: drop-${{ github.run_number }}
+          path: publish
+          retention-days: 7
+
+      # 9. Сохранение результатов тестов (даже если тесты упали)
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ github.run_number }}
+          path: TestResults
+          retention-days: 7
