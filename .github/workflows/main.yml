@@ -1,26 +1,26 @@
-# Лабораторная работа 4.1 — CI-конвейер на self-hosted агенте
 name: CI PartsUnlimited
 
 on:
   push:
-    branches: [ main ]        # автоматический запуск при каждом push в main
-  workflow_dispatch:          # ручной запуск кнопкой "Run workflow"
+    branches: [main]
+  workflow_dispatch:
 
 env:
   CONFIGURATION: Release
   TEST_PROJECT: tests/PartsUnlimited.Tests/PartsUnlimited.Tests.csproj
   WEB_PROJECT: src/PartsUnlimited.Web/PartsUnlimited.Web.csproj
 
+defaults:
+  run:
+    shell: cmd
+
 jobs:
   build:
-    runs-on: self-hosted      # задание выполняется на нашем собственном агенте (Lab 4.0)
-
+    runs-on: self-hosted
     steps:
-      # 1. Получение исходного кода из репозитория
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. Установка .NET 8 в папку агента (без прав администратора)
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         env:
@@ -28,39 +28,31 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      # 3. Проверка версии .NET
-      - name: Show .NET info
+      - name: dotnet info
         run: dotnet --info
 
-      # 4. Восстановление NuGet-пакетов
       - name: Restore
         run: dotnet restore ${{ env.TEST_PROJECT }}
 
-      # 5. Сборка решения
       - name: Build
-        run: dotnet build ${{ env.TEST_PROJECT }} --no-restore --configuration ${{ env.CONFIGURATION }}
+        run: dotnet build ${{ env.TEST_PROJECT }} --no-restore -c ${{ env.CONFIGURATION }}
 
-      # 6. Запуск модульных тестов
       - name: Test
-        run: dotnet test ${{ env.TEST_PROJECT }} --no-build --configuration ${{ env.CONFIGURATION }} --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+        run: dotnet test ${{ env.TEST_PROJECT }} --no-build -c ${{ env.CONFIGURATION }} --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
 
-      # 7. Публикация приложения
       - name: Publish
         run: dotnet publish ${{ env.WEB_PROJECT }} -c ${{ env.CONFIGURATION }} -o publish
 
-      # 8. Сохранение артефакта сборки (аналог "drop" в Azure DevOps)
-      - name: Upload artifact
+      - name: Upload artifact (drop)
         uses: actions/upload-artifact@v4
         with:
           name: drop-${{ github.run_number }}
           path: publish
           retention-days: 7
 
-      # 9. Сохранение результатов тестов (даже если тесты упали)
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-${{ github.run_number }}
+          name: test-results
           path: TestResults
-          retention-days: 7
