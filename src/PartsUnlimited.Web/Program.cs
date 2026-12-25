@@ -1,5 +1,8 @@
 using PartsUnlimited.Web;
 
-// Точка входа приложения
-Console.WriteLine(HomePage.GetWelcomeMessage());
-Console.WriteLine($"Итого: {HomePage.CalculateTotal(100m, 3)}");
+var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+
+app.MapGet("/", () => $"{HomePage.Title}: {HomePage.GetWelcomeMessage("Guest")}");
+
+app.Run();
