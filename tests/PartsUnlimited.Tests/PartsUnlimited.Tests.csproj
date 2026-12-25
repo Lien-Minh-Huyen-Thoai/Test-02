@@ -14,4 +14,3 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PartsUnlimited.Web\PartsUnlimited.Web.csproj" />
   </ItemGroup>
-</Project>
